@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Mémoire ODF — Évaluation en ligne</title>
+<style>
+  :root { --bg:#f6f5f2; --card:#fff; --ink:#1f2328; --mute:#667085; --line:#d9d6ce; --acc:#1f6f5c; --warn:#b54708; --bad:#b42318; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, "Helvetica Neue", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:14px 22px 8px; display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  h1 { font-size:19px; margin:0; }
+  #who { color:var(--mute); font-size:13px; }
+  #who button { padding:3px 9px; font-size:13px; margin-left:6px; }
+  #progress { color:var(--mute); margin:0 22px 8px; min-height:20px; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin:0 22px 16px; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  button { font:inherit; padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:#fff; cursor:pointer; color:var(--ink); }
+  button.primary { background:var(--acc); border-color:var(--acc); color:#fff; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  input[type=text], input[type=email], input[type=password], select { font:inherit; padding:6px 8px; border:1px solid var(--line); border-radius:7px; min-width:220px; }
+  .field { display:block; margin:10px 0; } .field span { display:block; font-size:13px; color:var(--mute); margin-bottom:3px; }
+  .status { color:var(--mute); } .ok { color:var(--acc); } .warn { color:var(--warn); } .bad { color:var(--bad); }
+  .note { font-size:13px; color:var(--mute); }
+  .hidden { display:none !important; }
+  #work { display:none; grid-template-columns:minmax(0, 1.25fr) minmax(330px, 1fr); gap:16px; margin:0 22px 30px; align-items:start; }
+  #viewer { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; position:sticky; top:10px; }
+  #big { width:100%; max-height:62vh; object-fit:contain; background:#111; border-radius:6px; cursor:zoom-in; display:block; min-height:200px; }
+  #strip { display:grid; grid-template-columns:repeat(5, 1fr); gap:6px; margin-top:8px; }
+  #strip figure { margin:0; border:2px solid transparent; border-radius:6px; padding:2px; cursor:pointer; text-align:center; }
+  #strip figure.on { border-color:var(--acc); }
+  #strip img { width:100%; height:64px; object-fit:cover; border-radius:4px; display:block; }
+  #strip figcaption { font-size:11px; color:var(--mute); }
+  #viewLabel { font-weight:600; margin:2px 0 8px; }
+  #form { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 16px; }
+  fieldset { border:0; border-top:1px solid var(--line); margin:0; padding:9px 0; }
+  fieldset:first-of-type { border-top:0; }
+  legend { font-weight:600; font-size:14px; padding:0; }
+  fieldset.missing legend { color:var(--bad); }
+  .opts { display:flex; flex-wrap:wrap; gap:4px 6px; margin-top:5px; }
+  .opts label { border:1px solid var(--line); border-radius:6px; padding:3px 9px; font-size:13px; cursor:pointer; user-select:none; }
+  .opts input { position:absolute; opacity:0; pointer-events:none; }
+  .opts label:has(input:checked) { background:var(--acc); border-color:var(--acc); color:#fff; }
+  .opts label.ne { border-style:dashed; color:var(--mute); }
+  #zoom { display:none; position:fixed; inset:0; background:rgba(0,0,0,.92); overflow:auto; z-index:10; cursor:zoom-out; }
+  #zoom img { display:block; margin:auto; max-width:none; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:6px 10px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { font-size:12px; color:var(--mute); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  td input[type=text] { min-width:90px; width:110px; } td select { min-width:130px; }
+  .bar { height:6px; background:var(--line); border-radius:3px; overflow:hidden; min-width:90px; }
+  .bar i { display:block; height:100%; background:var(--acc); }
+  @media (max-width: 900px) { #work { grid-template-columns:1fr; } #viewer { position:static; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mémoire ODF — Évaluation en ligne</h1>
+  <span id="who"></span>
+</header>
+<div id="progress"></div>
+
+<section id="login">
+  <h2>Connexion</h2>
+  <form id="loginForm">
+    <label class="field"><span>Adresse mail</span><input id="email" type="email" autocomplete="username" required></label>
+    <label class="field"><span>Mot de passe</span><input id="password" type="password" autocomplete="current-password" required></label>
+    <p><button class="primary" id="btnLogin">Se connecter</button> <span id="loginStatus" class="status"></span></p>
+  </form>
+  <p class="note">Les identifiants sont donnés par l'investigateur. Utilise un écran d'ordinateur, pas un téléphone.</p>
+</section>
+
+<section id="waiting" class="hidden">
+  <h2>Compte en attente</h2>
+  <p>Ton compte existe mais n'est pas encore activé. Préviens l'investigateur, puis recharge cette page.</p>
+</section>
+
+<section id="pwd" class="hidden">
+  <h2>Changer mon mot de passe</h2>
+  <label class="field"><span>Nouveau mot de passe (10 caractères au moins)</span><input id="newPwd" type="password" autocomplete="new-password"></label>
+  <p><button id="btnPwd" class="primary">Enregistrer</button> <button id="btnPwdCancel">Annuler</button> <span id="pwdStatus" class="status"></span></p>
+</section>
+
+<section id="home" class="hidden">
+  <h2>Évaluer les cas</h2>
+  <p id="homeInfo" class="status">Chargement…</p>
+  <label class="field"><span>Lecture</span>
+    <select id="lecture">
+      <option value="1">Première lecture (tous les cas)</option>
+      <option value="2">Seconde lecture (30 cas tirés au sort, au moins 3 semaines après)</option>
+    </select></label>
+  <p><button id="btnStart" class="primary" disabled>Commencer ou reprendre</button> <span id="startStatus" class="status"></span></p>
+  <p class="note">Règles : un cas à la fois, sans retour en arrière. Réponds à chaque ligne ; si les photos ne permettent pas de répondre, choisis « Non évaluable ». Tu peux t'arrêter quand tu veux et reprendre plus tard, sur n'importe quel ordinateur : chaque réponse est enregistrée dès que tu valides un cas.</p>
+</section>
+
+<section id="admin" class="hidden">
+  <h2>Avancement</h2>
+  <p><button id="btnRefresh">Actualiser</button> <button id="btnExport">Exporter toutes les réponses (CSV)</button> <span id="admStatus" class="status"></span></p>
+  <div id="admProgress"></div>
+  <h2 style="margin-top:22px">Comptes</h2>
+  <p class="note">Un compte créé reste « en attente » tant qu'un rôle ne lui est pas donné ici. Le code sert à l'ordre de passage des cas : ne le change plus une fois l'évaluation commencée.</p>
+  <div id="admAccounts"></div>
+  <h2 style="margin-top:22px">Photos de l'étude</h2>
+  <p id="admPhotos" class="status"></p>
+  <p><input id="pickEtude" type="file" webkitdirectory multiple class="hidden"><button id="btnUpload">Charger le dossier « etude »</button> <span id="upStatus" class="status"></span></p>
+  <p class="note">Choisis le dossier « etude » (celui qui contient manifest.csv et le sous-dossier photos). Seules les photos numérotées listées dans manifest.csv sont envoyées. Le dossier « confidentiel » ne doit jamais être choisi ici, et rien de ce qu'il contient n'est envoyé.</p>
+</section>
+
+<div id="work">
+  <div id="viewer">
+    <div id="viewLabel"></div>
+    <img id="big" alt="">
+    <div id="strip"></div>
+    <p class="note">Touches 1 à 5 pour changer de vue. Clique sur la photo pour l'agrandir à taille réelle.</p>
+  </div>
+  <form id="form" onsubmit="return false">
+    <div id="items"></div>
+    <p style="margin:12px 0 0"><button id="btnNext" class="primary">Valider et passer au cas suivant</button> <button id="btnPause" type="button">Pause</button> <span id="formStatus" class="status"></span></p>
+  </form>
+</div>
+
+<section id="done" class="hidden">
+  <h2>Terminé, merci</h2>
+  <p id="doneText"></p>
+  <p><button id="btnBack">Retour</button></p>
+</section>
+
+<div id="zoom"><img id="zoomImg" alt=""></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+"use strict";
+const SB_URL = "https://capnraschvrljjamlyzo.supabase.co";
+const SB_KEY = "sb_publishable_8f2Tsvd_H0eZtUaQW0BrHw_1FG_DWyv";
+const sb = window.__SB_STUB__ || supabase.createClient(SB_URL, SB_KEY);
+
+const GRID_VERSION = "v2-2026-12-01";
+const NE = "Non évaluable";
+const I_II_III = ["Classe I", "Classe II", "Classe III"];
+const GRID = [
+  { key: "denture",      label: "Stade de denture",                         opts: ["Mixte", "Permanente"] },
+  { key: "molaire_d",    label: "Classe molaire d'Angle — droite",          opts: I_II_III.concat(["Première molaire absente ou non évoluée"]) },
+  { key: "molaire_g",    label: "Classe molaire d'Angle — gauche",          opts: I_II_III.concat(["Première molaire absente ou non évoluée"]) },
+  { key: "canine_d",     label: "Classe canine — droite",                   opts: I_II_III.concat(["Canine absente ou non évoluée"]) },
+  { key: "canine_g",     label: "Classe canine — gauche",                   opts: I_II_III.concat(["Canine absente ou non évoluée"]) },
+  { key: "surplomb",     label: "Surplomb",                                 opts: ["Inversé ou bout à bout", "Normal (jusqu'à 4 mm)", "Augmenté, 4 à 6 mm", "Augmenté, 6 à 9 mm", "Augmenté, plus de 9 mm"] },
+  { key: "recouvrement", label: "Recouvrement",                             opts: ["Béance", "Réduit", "Normal", "Augmenté"] },
+  { key: "inv_ant",      label: "Occlusion inversée antérieure",            opts: ["Absente", "Présente"] },
+  { key: "inv_post_d",   label: "Occlusion inversée postérieure — droite",  opts: ["Absente", "Présente"] },
+  { key: "inv_post_g",   label: "Occlusion inversée postérieure — gauche",  opts: ["Absente", "Présente"] },
+  { key: "beance_ant",   label: "Béance antérieure",                        opts: ["Absente", "Présente"] },
+  { key: "beance_lat",   label: "Béance latérale",                          opts: ["Absente", "Présente"] },
+  { key: "milieux",      label: "Milieux inter-incisifs",                   opts: ["Coïncidents (écart de 2 mm au plus)", "Mandibulaire dévié à droite", "Mandibulaire dévié à gauche"] },
+  { key: "enc_max",      label: "Encombrement maxillaire",                  opts: ["Absent (1 mm au plus)", "Léger (1 à 3 mm)", "Modéré (4 à 6 mm)", "Sévère (plus de 6 mm)"] },
+  { key: "enc_mand",     label: "Encombrement mandibulaire",                opts: ["Absent (1 mm au plus)", "Léger (1 à 3 mm)", "Modéré (4 à 6 mm)", "Sévère (plus de 6 mm)"] },
+  { key: "diast_max",    label: "Diastèmes maxillaires",                    opts: ["Absents", "Présents"] },
+  { key: "diast_mand",   label: "Diastèmes mandibulaires",                  opts: ["Absents", "Présents"] },
+  { key: "confiance",    label: "Ta confiance globale sur ce cas",          opts: ["1 — très faible", "2", "3", "4", "5 — très forte"], noNE: true }
+];
+const VIEW_ORDER = ["face", "lat_d", "lat_g", "occ_max", "occ_mand"];
+const VIEW_LABEL = { face: "Face", lat_d: "Latérale droite", lat_g: "Latérale gauche", occ_max: "Occlusale maxillaire", occ_mand: "Occlusale mandibulaire" };
+const ROLE_LABEL = { en_attente: "En attente", interne: "Interne (photos seules)", reference: "Référence (dossier complet)", admin: "Investigateur" };
+const RETEST_N = 30, SEP = ";";
+const HEAD = ["evaluateur", "role", "lecture", "numero", "ordre", "date_heure", "duree_s", "grille"].concat(GRID.map(g => g.key));
+
+const st = { user: null, profil: null, cases: {}, order: [], idx: 0, nDone: 0, total: 0, lecture: "1", urls: [], view: 0, t0: 0, acc: 0, running: false };
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+function setStatus(id, txt, cls) { $(id).textContent = txt; $(id).className = cls || "status"; }
+
+/* ---------- CSV ---------- */
+function csvCell(v) { v = String(v == null ? "" : v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function toCsv(head, rows) { return "﻿" + [head].concat(rows).map(r => r.map(csvCell).join(SEP)).join("\r\n") + "\r\n"; }
+function parseCsv(text) {
+  text = text.replace(/^﻿/, ""); const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === SEP) { row.push(cell); cell = ""; }
+    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+    else if (c !== "\r") cell += c;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => x !== ""));
+}
+
+/* ---------- Tirage au sort reproductible (identique à la version locale) ---------- */
+function seedOf(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function shuffled(arr, seedStr) { const a = arr.slice(), r = rng(seedOf(seedStr)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+function buildOrder(allNums, code, lecture) {
+  let pool = allNums.slice().sort();
+  if (lecture === "2") pool = shuffled(pool, "retest-commun").slice(0, RETEST_N).sort();
+  return shuffled(pool, code + "|L" + lecture);
+}
+
+/* ---------- Accès aux données ---------- */
+async function fetchAll(table, cols, filter) {
+  const out = [], step = 1000;
+  for (let from = 0; ; from += step) {
+    let q = sb.from(table).select(cols).range(from, from + step - 1);
+    if (filter) q = filter(q);
+    const { data, error } = await q;
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < step) break;
+  }
+  return out;
+}
+async function loadCases() {
+  const rows = await fetchAll("photos", "numero,vue,fichier,prise_au_miroir", q => q.order("numero").order("vue"));
+  const cases = {};
+  for (const r of rows) (cases[r.numero] || (cases[r.numero] = { views: {} })).views[r.vue] = { file: r.fichier, mirror: !!r.prise_au_miroir };
+  for (const n of Object.keys(cases)) if (!VIEW_ORDER.every(v => cases[n].views[v])) delete cases[n];
+  st.cases = cases;
+}
+function myCode() { return (st.profil.code || st.user.id); }
+
+/* ---------- Session ---------- */
+$("loginForm").onsubmit = async e => {
+  e.preventDefault(); $("btnLogin").disabled = true; setStatus("loginStatus", "Connexion…");
+  let error = null;
+  try { const r = await Promise.race([sb.auth.signInWithPassword({ email: $("email").value.trim(), password: $("password").value }), new Promise((_, rej) => setTimeout(() => rej(new Error("délai dépassé")), 15000))]); error = r.error; }
+  catch (e) { error = { message: e.message }; }
+  $("btnLogin").disabled = false; $("password").value = "";
+  if (error && /fetch|network|délai/i.test(error.message)) return setStatus("loginStatus", "Le serveur ne répond pas (" + error.message + "). Si cette page est ouverte dans l'aperçu de Claude, télécharge le fichier et ouvre-le dans Chrome.", "bad");
+  if (error) return setStatus("loginStatus", /invalid/i.test(error.message) ? "Adresse ou mot de passe incorrect." : "Erreur : " + error.message, "bad");
+  setStatus("loginStatus", ""); await enter();
+};
+async function enter() {
+  const { data } = await sb.auth.getSession();
+  st.user = data.session ? data.session.user : null;
+  for (const id of ["login", "waiting", "home", "admin", "done", "pwd"]) show(id, false);
+  $("work").style.display = "none"; $("progress").textContent = ""; $("who").textContent = "";
+  if (!st.user) return show("login", true);
+  const { data: p, error } = await sb.from("profils").select("*").eq("id", st.user.id).maybeSingle();
+  if (error || !p) { show("login", true); return setStatus("loginStatus", "Profil introuvable : " + (error ? error.message : "préviens l'investigateur."), "bad"); }
+  st.profil = p;
+  const who = $("who"); who.textContent = st.user.email + " · " + (ROLE_LABEL[p.role] || p.role) + (p.code ? " · " + p.code : "");
+  const b1 = document.createElement("button"); b1.textContent = "Mot de passe"; b1.onclick = () => { show("pwd", true); $("newPwd").focus(); };
+  const b2 = document.createElement("button"); b2.textContent = "Se déconnecter"; b2.onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  who.append(b1, b2);
+  if (p.role === "en_attente") return show("waiting", true);
+  show("home", true);
+  await refreshHome();
+  if (p.role === "admin") { show("admin", true); await refreshAdmin(); }
+}
+async function refreshHome() {
+  try {
+    await loadCases();
+    const n = Object.keys(st.cases).length;
+    const mine = await fetchAll("reponses", "numero,lecture", q => q.eq("evaluateur", st.user.id));
+    const d1 = mine.filter(r => r.lecture === 1).length, d2 = mine.filter(r => r.lecture === 2).length;
+    setStatus("homeInfo", n ? n + " cas dans l'étude. Première lecture : " + d1 + " sur " + n + ". Seconde lecture : " + d2 + " sur " + Math.min(RETEST_N, n) + "." : "Aucun cas n'est encore chargé sur le serveur.", n ? "ok" : "warn");
+    $("btnStart").disabled = !n;
+    if (st.profil.role === "reference") setStatus("startStatus", "Référence : garde les modèles du patient ouverts à côté, repérés par le numéro du cas.");
+  } catch (e) { setStatus("homeInfo", "Erreur de chargement : " + e.message, "bad"); }
+}
+$("btnPwd").onclick = async () => {
+  const v = $("newPwd").value;
+  if (v.length < 10) return setStatus("pwdStatus", "10 caractères au moins.", "bad");
+  const { error } = await sb.auth.updateUser({ password: v });
+  $("newPwd").value = "";
+  if (error) return setStatus("pwdStatus", "Erreur : " + error.message, "bad");
+  setStatus("pwdStatus", "Mot de passe changé.", "ok"); setTimeout(() => { show("pwd", false); setStatus("pwdStatus", ""); }, 1500);
+};
+$("btnPwdCancel").onclick = () => { $("newPwd").value = ""; show("pwd", false); };
+
+/* ---------- Évaluation ---------- */
+$("btnStart").onclick = async () => {
+  $("btnStart").disabled = true; setStatus("startStatus", "Préparation…");
+  try {
+    st.lecture = $("lecture").value;
+    const all = Object.keys(st.cases);
+    const full = buildOrder(all, myCode(), st.lecture);
+    const mine = await fetchAll("reponses", "numero", q => q.eq("evaluateur", st.user.id).eq("lecture", parseInt(st.lecture, 10)));
+    const done = new Set(mine.map(r => r.numero));
+    st.order = full.filter(n => !done.has(n)); st.total = full.length; st.nDone = full.length - st.order.length; st.idx = 0;
+    show("home", false); show("admin", false); setStatus("startStatus", "");
+    if (!st.order.length) return finish();
+    $("work").style.display = "grid"; st.running = true;
+    buildForm(); await showCase();
+  } catch (e) { setStatus("startStatus", "Erreur : " + e.message, "bad"); }
+  $("btnStart").disabled = false;
+};
+
+function buildForm() {
+  const box = $("items"); box.innerHTML = "";
+  for (const g of GRID) {
+    const fs = document.createElement("fieldset"); fs.dataset.key = g.key;
+    const lg = document.createElement("legend"); lg.textContent = g.label; fs.append(lg);
+    const o = document.createElement("div"); o.className = "opts";
+    for (const opt of (g.noNE ? g.opts : g.opts.concat([NE]))) {
+      const l = document.createElement("label"); if (opt === NE) l.className = "ne";
+      const i = document.createElement("input"); i.type = "radio"; i.name = g.key; i.value = opt;
+      i.onchange = () => fs.classList.remove("missing");
+      l.append(i, opt); o.append(l);
+    }
+    fs.append(o); box.append(fs);
+  }
+}
+function loadImg(url) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error("image illisible")); im.src = url; }); }
+
+async function showCase() {
+  const num = st.order[st.idx], c = st.cases[num];
+  st.t0 = 0; $("btnNext").disabled = true; setStatus("formStatus", "Chargement des photos…");
+  const strip = $("strip"); strip.innerHTML = ""; $("big").removeAttribute("src");
+  try {
+    const paths = VIEW_ORDER.map(v => c.views[v].file);
+    const { data, error } = await sb.storage.from("photos").createSignedUrls(paths, 4 * 3600);
+    if (error) throw error;
+    st.urls = paths.map(p => { const d = data.find(x => x.path === p); if (!d || d.error || !d.signedUrl) throw new Error("photo absente du serveur (" + p + ")"); return d.signedUrl; });
+    await Promise.all(st.urls.map(loadImg));
+    for (let i = 0; i < VIEW_ORDER.length; i++) {
+      const fig = document.createElement("figure"); const im = document.createElement("img"); im.src = st.urls[i]; im.alt = "";
+      const cap = document.createElement("figcaption"); cap.textContent = (i + 1) + ". " + VIEW_LABEL[VIEW_ORDER[i]];
+      fig.append(im, cap); fig.onclick = () => setView(i); strip.append(fig);
+    }
+  } catch (e) { setStatus("formStatus", "Photos non chargées pour " + num + " : " + e.message + ". Recharge la page pour réessayer.", "bad"); return; }
+  $("form").reset(); document.querySelectorAll("fieldset.missing").forEach(f => f.classList.remove("missing"));
+  setStatus("formStatus", ""); window.scrollTo(0, 0);
+  $("progress").textContent = "Cas " + (st.nDone + st.idx + 1) + " sur " + st.total + " · " + num + " · lecture " + st.lecture + (st.profil.role === "reference" ? " · référence : ouvre aussi les modèles de ce patient" : "");
+  setView(0); st.acc = 0; st.t0 = document.hidden ? -1 : performance.now(); $("btnNext").disabled = false;
+}
+function setView(i) {
+  st.view = i; const v = VIEW_ORDER[i], c = st.cases[st.order[st.idx]];
+  $("big").src = st.urls[i];
+  $("viewLabel").textContent = VIEW_LABEL[v] + (c.views[v].mirror ? " (prise au miroir, image rétablie)" : "");
+  Array.from($("strip").children).forEach((f, k) => f.classList.toggle("on", k === i));
+}
+document.addEventListener("keydown", e => {
+  if (!st.running) return;
+  if ($("zoom").style.display === "block") { if (e.key === "Escape") $("zoom").style.display = "none"; return; }
+  if (/^[1-5]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) setView(parseInt(e.key, 10) - 1);
+});
+document.addEventListener("visibilitychange", () => {
+  if (!st.t0) return;
+  if (document.hidden) { if (st.t0 > 0) st.acc += performance.now() - st.t0; st.t0 = -1; } else if (st.t0 === -1) st.t0 = performance.now();
+});
+window.addEventListener("beforeunload", e => { if (st.running && document.querySelector("#items input:checked")) { e.preventDefault(); e.returnValue = ""; } });
+$("big").onclick = () => { if ($("big").src) { $("zoomImg").src = $("big").src; $("zoom").style.display = "block"; } };
+$("zoom").onclick = () => { $("zoom").style.display = "none"; };
+
+$("btnNext").onclick = async () => {
+  const ans = {}, miss = [];
+  for (const g of GRID) {
+    const sel = document.querySelector('input[name="' + g.key + '"]:checked');
+    const fs = document.querySelector('fieldset[data-key="' + g.key + '"]');
+    if (!sel) { miss.push(g.label); fs.classList.add("missing"); } else ans[g.key] = sel.value;
+  }
+  if (miss.length) { setStatus("formStatus", miss.length + " ligne(s) sans réponse, en rouge.", "bad");
+    document.querySelector("fieldset.missing").scrollIntoView({ block: "center" }); return; }
+  const dur = Math.round((st.acc + (st.t0 > 0 ? performance.now() - st.t0 : 0)) / 1000);
+  const num = st.order[st.idx];
+  $("btnNext").disabled = true; setStatus("formStatus", "Enregistrement…");
+  const { error } = await sb.from("reponses").insert({ lecture: parseInt(st.lecture, 10), numero: num, ordre: st.nDone + st.idx + 1, duree_s: dur, grille: GRID_VERSION, valeurs: ans });
+  if (error && error.code !== "23505") { $("btnNext").disabled = false; return setStatus("formStatus", "Réponse non enregistrée (" + error.message + "). Vérifie ta connexion et réessaie.", "bad"); }
+  st.idx++;
+  if (st.idx >= st.order.length) finish(); else await showCase();
+};
+$("btnPause").onclick = () => {
+  if (document.querySelector("#items input:checked") && !confirm("Les réponses du cas en cours ne sont pas enregistrées et seront à refaire. Mettre en pause ?")) return;
+  st.running = false; st.t0 = 0; enter();
+};
+function finish() {
+  st.running = false; st.t0 = 0; $("work").style.display = "none"; show("done", true);
+  $("progress").textContent = "";
+  $("doneText").textContent = "Lecture " + st.lecture + " terminée : tes " + st.total + " réponses sont enregistrées sur le serveur. Tu n'as rien à envoyer. Tu peux fermer cette page.";
+}
+$("btnBack").onclick = () => enter();
+
+/* ---------- Investigateur ---------- */
+let admCache = { profils: [], reps: [] };
+function median(a) { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+function el(tag, txt, cls) { const e = document.createElement(tag); if (txt != null) e.textContent = txt; if (cls) e.className = cls; return e; }
+async function refreshAdmin() {
+  setStatus("admStatus", "Chargement…");
+  try {
+    const profils = await fetchAll("profils", "id,email,code,role,cree_le", q => q.order("cree_le"));
+    const reps = await fetchAll("reponses", "evaluateur,lecture,numero,ordre,duree_s,grille,valeurs,enregistre_le", q => q.order("id"));
+    admCache = { profils, reps };
+    const nCases = Object.keys(st.cases).length, nRetest = Math.min(RETEST_N, nCases);
+    /* Avancement */
+    const t = el("table"), h = el("tr");
+    for (const [c, k] of [["Évaluateur", ""], ["Rôle", ""], ["Lecture 1", "num"], ["", ""], ["Lecture 2", "num"], ["Temps médian par cas", "num"], ["Dernière réponse", ""]]) h.append(el("th", c, k));
+    t.append(h);
+    for (const p of profils.filter(p => p.role !== "en_attente")) {
+      const mine = reps.filter(r => r.evaluateur === p.id), l1 = mine.filter(r => r.lecture === 1), l2 = mine.filter(r => r.lecture === 2);
+      const med = median(l1.map(r => Number(r.duree_s))), last = mine.length ? mine[mine.length - 1].enregistre_le : null;
+      const tr = el("tr");
+      tr.append(el("td", (p.code ? p.code + " · " : "") + p.email), el("td", ROLE_LABEL[p.role] || p.role), el("td", l1.length + " / " + nCases, "num"));
+      const bar = el("div", null, "bar"), fill = el("i"); fill.style.width = (nCases ? Math.round(100 * l1.length / nCases) : 0) + "%"; bar.append(fill);
+      const tdb = el("td"); tdb.append(bar); tr.append(tdb);
+      tr.append(el("td", l2.length + " / " + nRetest, "num"), el("td", med == null ? "—" : Math.round(med) + " s", "num"), el("td", last ? new Date(last).toLocaleString("fr-FR") : "—"));
+      t.append(tr);
+    }
+    $("admProgress").replaceChildren(t);
+    /* Comptes */
+    const t2 = el("table"), h2 = el("tr");
+    for (const c of ["Adresse mail", "Code", "Rôle", ""]) h2.append(el("th", c)); t2.append(h2);
+    for (const p of profils) {
+      const tr = el("tr"), code = el("input"), role = el("select"), btn = el("button", "Enregistrer"), msg = el("span", "", "status");
+      code.type = "text"; code.value = p.code || ""; code.placeholder = "ex. INT03";
+      for (const k of Object.keys(ROLE_LABEL)) { const o = el("option", ROLE_LABEL[k]); o.value = k; if (k === p.role) o.selected = true; role.append(o); }
+      btn.onclick = async () => {
+        const c = code.value.trim().replace(/[^A-Za-z0-9_-]/g, "");
+        if (role.value !== "en_attente" && c.length < 2) { msg.textContent = " Code obligatoire (lettres et chiffres)."; msg.className = "bad"; return; }
+        if (p.id === st.user.id && role.value !== "admin" && !confirm("Tu vas retirer ton propre rôle d'investigateur. Continuer ?")) return;
+        const { error } = await sb.from("profils").update({ code: c || null, role: role.value }).eq("id", p.id);
+        msg.textContent = error ? " Erreur : " + error.message : " Enregistré."; msg.className = error ? "bad" : "ok";
+        if (!error) { p.code = c || null; p.role = role.value; }
+      };
+      const td1 = el("td"), td2 = el("td"), td3 = el("td"); td1.append(code); td2.append(role); td3.append(btn, msg);
+      tr.append(el("td", p.email), td1, td2, td3); t2.append(tr);
+    }
+    $("admAccounts").replaceChildren(t2);
+    setStatus("admPhotos", nCases + " cas complets sur le serveur (5 photos chacun).", nCases ? "ok" : "warn");
+    setStatus("admStatus", "Actualisé à " + new Date().toLocaleTimeString("fr-FR") + " · " + reps.length + " réponses au total.");
+  } catch (e) { setStatus("admStatus", "Erreur : " + e.message, "bad"); }
+}
+$("btnRefresh").onclick = async () => { await loadCases(); await refreshAdmin(); };
+$("btnExport").onclick = () => {
+  const byId = {}; for (const p of admCache.profils) byId[p.id] = p;
+  const rows = admCache.reps.map(r => { const p = byId[r.evaluateur] || {}; const d = new Date(r.enregistre_le);
+    const local = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19);
+    return [p.code || p.email || r.evaluateur, p.role || "", r.lecture, r.numero, r.ordre, local, r.duree_s, r.grille].concat(GRID.map(g => (r.valeurs || {})[g.key])); });
+  const blob = new Blob([toCsv(HEAD, rows)], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+  a.download = new Date().toISOString().slice(0, 10) + " - Reponses memoire ODF.csv"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+
+/* Chargement des photos numérotées */
+$("btnUpload").onclick = () => $("pickEtude").click();
+$("pickEtude").onchange = async () => {
+  const files = Array.from($("pickEtude").files); $("pickEtude").value = "";
+  if (!files.length) return;
+  const rel = f => (f.webkitRelativePath || f.name).split("/");
+  if (files.some(f => rel(f).some(part => /^confidentiel$/i.test(part)) || /^(correspondance|exclusions)\.csv$/i.test(f.name)))
+    return setStatus("upStatus", "Ce dossier contient la partie confidentielle : rien n'a été envoyé. Choisis uniquement le sous-dossier « etude ».", "bad");
+  const man = files.find(f => f.name === "manifest.csv");
+  if (!man) return setStatus("upStatus", "manifest.csv introuvable : choisis le dossier « etude ».", "bad");
+  const rows = parseCsv(await man.text()), head = rows[0], col = n => head.indexOf(n);
+  const cN = col("numero"), cV = col("vue"), cF = col("fichier"), cM = col("prise_au_miroir"), cO = col("molaire_visible"), cW = col("largeur"), cH = col("hauteur");
+  if (cN < 0 || cV < 0 || cF < 0) return setStatus("upStatus", "manifest.csv n'a pas le format attendu.", "bad");
+  const byName = {}; for (const f of files) if (/\.jpe?g$/i.test(f.name)) byName[f.name] = f;
+  $("btnUpload").disabled = true;
+  try {
+    const existing = new Set((await fetchAll("photos", "fichier")).map(r => r.fichier));
+    const todo = rows.slice(1).filter(r => /^P\d{3,}$/.test(r[cN]) && VIEW_ORDER.includes(r[cV]) && /^P\d{3,}_[1-5]_[a-z_]+\.jpg$/.test(r[cF]) && !existing.has(r[cF]));
+    const missing = todo.filter(r => !byName[r[cF]]);
+    if (missing.length) throw new Error(missing.length + " photo(s) listée(s) dans manifest.csv mais absente(s) du dossier, par exemple " + missing[0][cF]);
+    let done = 0, errs = [];
+    const yn = v => v === "oui" ? true : v === "non" ? false : null;
+    const one = async r => {
+      const up = await sb.storage.from("photos").upload(r[cF], byName[r[cF]], { contentType: "image/jpeg", upsert: false });
+      if (up.error && !/exist|duplicate/i.test(up.error.message)) { errs.push(r[cF] + " : " + up.error.message); return; }
+      const ins = await sb.from("photos").insert({ numero: r[cN], vue: r[cV], fichier: r[cF], prise_au_miroir: cM >= 0 && r[cM] === "oui", molaire_visible: cO >= 0 ? yn(r[cO]) : null, largeur: cW >= 0 ? parseInt(r[cW], 10) || null : null, hauteur: cH >= 0 ? parseInt(r[cH], 10) || null : null });
+      if (ins.error && ins.error.code !== "23505") errs.push(r[cF] + " : " + ins.error.message);
+      done++; setStatus("upStatus", "Envoi : " + done + " sur " + todo.length + "…");
+    };
+    const queue = todo.slice(), workers = [];
+    for (let w = 0; w < 4; w++) workers.push((async () => { while (queue.length) await one(queue.shift()); })());
+    await Promise.all(workers);
+    await loadCases(); await refreshAdmin(); await refreshHome();
+    setStatus("upStatus", errs.length ? errs.length + " erreur(s), par exemple : " + errs[0] : (todo.length ? todo.length + " photos envoyées." : "Rien de nouveau à envoyer : tout est déjà sur le serveur."), errs.length ? "bad" : "ok");
+  } catch (e) { setStatus("upStatus", "Erreur : " + e.message, "bad"); }
+  $("btnUpload").disabled = false;
+};
+
+enter();
+</script>
+</body>
+</html>
