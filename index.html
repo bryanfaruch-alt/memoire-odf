@@ -88,7 +88,7 @@
   <p id="homeInfo" class="status">Chargement…</p>
   <label class="field"><span>Lecture</span>
     <select id="lecture">
-      <option value="1">Première lecture (tous les cas)</option>
+      <option value="1">Première lecture</option>
       <option value="2">Seconde lecture (30 cas tirés au sort, au moins 3 semaines après)</option>
     </select></label>
   <p><button id="btnStart" class="primary" disabled>Commencer ou reprendre</button> <span id="startStatus" class="status"></span></p>
@@ -162,7 +162,7 @@ const GRID = [
 const VIEW_ORDER = ["face", "lat_d", "lat_g", "occ_max", "occ_mand"];
 const VIEW_LABEL = { face: "Face", lat_d: "Latérale droite", lat_g: "Latérale gauche", occ_max: "Occlusale maxillaire", occ_mand: "Occlusale mandibulaire" };
 const ROLE_LABEL = { en_attente: "En attente", interne: "Interne (photos seules)", reference: "Référence (dossier complet)", admin: "Investigateur" };
-const RETEST_N = 30, SEP = ";";
+const RETEST_N = 30, SUBSET_N = 40, SEP = ";";
 const HEAD = ["evaluateur", "role", "lecture", "numero", "ordre", "date_heure", "duree_s", "grille"].concat(GRID.map(g => g.key));
 
 const st = { user: null, profil: null, cases: {}, order: [], idx: 0, nDone: 0, total: 0, lecture: "1", urls: [], view: 0, t0: 0, acc: 0, running: false };
@@ -191,11 +191,13 @@ function parseCsv(text) {
 function seedOf(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function shuffled(arr, seedStr) { const a = arr.slice(), r = rng(seedOf(seedStr)); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
-function buildOrder(allNums, code, lecture) {
-  let pool = allNums.slice().sort();
-  if (lecture === "2") pool = shuffled(pool, "retest-commun").slice(0, RETEST_N).sort();
-  return shuffled(pool, code + "|L" + lecture);
+/* Tirage commun : les 30 premiers cas servent à la seconde lecture de tous, les 40 premiers sont le lot des co-internes. */
+function poolFor(allNums, role, lecture) {
+  const base = shuffled(allNums.slice().sort(), "retest-commun");
+  const n = lecture === "2" ? RETEST_N : (role === "interne" ? SUBSET_N : base.length);
+  return base.slice(0, n).sort();
 }
+function buildOrder(allNums, code, lecture, role) { return shuffled(poolFor(allNums, role, lecture), code + "|L" + lecture); }
 
 /* ---------- Accès aux données ---------- */
 async function fetchAll(table, cols, filter) {
@@ -254,7 +256,8 @@ async function refreshHome() {
     const n = Object.keys(st.cases).length;
     const mine = await fetchAll("reponses", "numero,lecture", q => q.eq("evaluateur", st.user.id));
     const d1 = mine.filter(r => r.lecture === 1).length, d2 = mine.filter(r => r.lecture === 2).length;
-    setStatus("homeInfo", n ? n + " cas dans l'étude. Première lecture : " + d1 + " sur " + n + ". Seconde lecture : " + d2 + " sur " + Math.min(RETEST_N, n) + "." : "Aucun cas n'est encore chargé sur le serveur.", n ? "ok" : "warn");
+    const all = Object.keys(st.cases), t1 = poolFor(all, st.profil.role, "1").length, t2 = poolFor(all, st.profil.role, "2").length;
+    setStatus("homeInfo", n ? "Première lecture : " + d1 + " cas faits sur " + t1 + ". Seconde lecture : " + d2 + " sur " + t2 + "." : "Aucun cas n'est encore chargé sur le serveur.", n ? "ok" : "warn");
     $("btnStart").disabled = !n;
     if (st.profil.role === "reference") setStatus("startStatus", "Référence : garde les modèles du patient ouverts à côté, repérés par le numéro du cas.");
   } catch (e) { setStatus("homeInfo", "Erreur de chargement : " + e.message, "bad"); }
@@ -275,7 +278,7 @@ $("btnStart").onclick = async () => {
   try {
     st.lecture = $("lecture").value;
     const all = Object.keys(st.cases);
-    const full = buildOrder(all, myCode(), st.lecture);
+    const full = buildOrder(all, myCode(), st.lecture, st.profil.role);
     const mine = await fetchAll("reponses", "numero", q => q.eq("evaluateur", st.user.id).eq("lecture", parseInt(st.lecture, 10)));
     const done = new Set(mine.map(r => r.numero));
     st.order = full.filter(n => !done.has(n)); st.total = full.length; st.nDone = full.length - st.order.length; st.idx = 0;
@@ -382,7 +385,7 @@ async function refreshAdmin() {
     const profils = await fetchAll("profils", "id,email,code,role,cree_le", q => q.order("cree_le"));
     const reps = await fetchAll("reponses", "evaluateur,lecture,numero,ordre,duree_s,grille,valeurs,enregistre_le", q => q.order("id"));
     admCache = { profils, reps };
-    const nCases = Object.keys(st.cases).length, nRetest = Math.min(RETEST_N, nCases);
+    const allNums = Object.keys(st.cases), nCases = allNums.length;
     /* Avancement */
     const t = el("table"), h = el("tr");
     for (const [c, k] of [["Évaluateur", ""], ["Rôle", ""], ["Lecture 1", "num"], ["", ""], ["Lecture 2", "num"], ["Temps médian par cas", "num"], ["Dernière réponse", ""]]) h.append(el("th", c, k));
@@ -390,9 +393,9 @@ async function refreshAdmin() {
     for (const p of profils.filter(p => p.role !== "en_attente")) {
       const mine = reps.filter(r => r.evaluateur === p.id), l1 = mine.filter(r => r.lecture === 1), l2 = mine.filter(r => r.lecture === 2);
       const med = median(l1.map(r => Number(r.duree_s))), last = mine.length ? mine[mine.length - 1].enregistre_le : null;
-      const tr = el("tr");
-      tr.append(el("td", (p.code ? p.code + " · " : "") + p.email), el("td", ROLE_LABEL[p.role] || p.role), el("td", l1.length + " / " + nCases, "num"));
-      const bar = el("div", null, "bar"), fill = el("i"); fill.style.width = (nCases ? Math.round(100 * l1.length / nCases) : 0) + "%"; bar.append(fill);
+      const tr = el("tr"), n1 = poolFor(allNums, p.role, "1").length, nRetest = poolFor(allNums, p.role, "2").length;
+      tr.append(el("td", (p.code ? p.code + " · " : "") + p.email), el("td", ROLE_LABEL[p.role] || p.role), el("td", l1.length + " / " + n1, "num"));
+      const bar = el("div", null, "bar"), fill = el("i"); fill.style.width = (n1 ? Math.min(100, Math.round(100 * l1.length / n1)) : 0) + "%"; bar.append(fill);
       const tdb = el("td"); tdb.append(bar); tr.append(tdb);
       tr.append(el("td", l2.length + " / " + nRetest, "num"), el("td", med == null ? "—" : Math.round(med) + " s", "num"), el("td", last ? new Date(last).toLocaleString("fr-FR") : "—"));
       t.append(tr);
